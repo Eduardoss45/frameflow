@@ -1,0 +1,11 @@
+{
+    "name": "workspace-root",
+    "private": true,
+    "workspaces": [
+        "packages/*",
+        "apps/*"
+    ],
+    "scripts": {
+        "typecheck": "tsc -b"
+    }
+}
