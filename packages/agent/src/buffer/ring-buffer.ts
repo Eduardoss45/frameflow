@@ -1,8 +1,8 @@
+import type { DropPolicy } from '../contracts/config.js';
 import {
-  type DropPolicy,
   InvalidBufferCapacityError,
   UnsupportedDropPolicyError,
-} from '../index.js';
+} from '../contracts/errors.js';
 
 export class RingBuffer<T> {
   private readonly slots: (T | undefined)[];

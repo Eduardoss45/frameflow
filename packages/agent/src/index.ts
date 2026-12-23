@@ -16,3 +16,11 @@ export type { ExtractedContext, HeaderCarrier, HeaderValue } from './context/pro
 export { NdjsonTransport } from './transport/ndjson-sink.js';
 export type { NdjsonTransportOptions } from './transport/ndjson-sink.js';
 export type { EventTransport, TransportStats } from './transport/transport.js';
+export { NoopFrameflowClient } from './client/noop-client.js';
+export type { FrameflowClient, TraceEventInput } from './client/noop-client.js';
+export {
+  ActiveFrameflowClient,
+  createFrameflowClient,
+  resolveConfigFromEnv,
+} from './client/frameflow-client.js';
+export type { FrameflowConfig } from './client/frameflow-client.js';
