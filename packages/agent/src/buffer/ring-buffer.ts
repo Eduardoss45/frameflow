@@ -46,6 +46,28 @@ export class RingBuffer<T> {
     return true;
   }
 
+  public drain(maxBatchSize: number): T[] {
+    if (!Number.isInteger(maxBatchSize) || maxBatchSize <= 0 || this.size === 0) {
+      return [];
+    }
+
+    const itemsToExtract = Math.min(maxBatchSize, this.size);
+    const batch: T[] = [];
+
+    for (let i = 0; i < itemsToExtract; i++) {
+      const item = this.slots[this.head];
+      this.slots[this.head] = undefined;
+      this.head = (this.head + 1) % this.capacity;
+      this.size--;
+
+      if (item !== undefined) {
+        batch.push(item);
+      }
+    }
+
+    return batch;
+  }
+
   public getSize(): number {
     return this.size;
   }
