@@ -6,7 +6,8 @@
         "apps/*"
     ],
     "scripts": {
-        "typecheck": "tsc -b"
+        "typecheck": "tsc -b",
+        "sample:trace": "node scripts/generate-sample-trace.mjs"
     },
     "devDependencies": {
         "@types/node": "^26.6.12"
