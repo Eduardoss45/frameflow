@@ -8,11 +8,26 @@ import type {
   ReplayTimeline,
 } from './types.js';
 
+interface SpanOrigin {
+  source: string;
+  target?: string;
+}
+
 const TERMINAL_STATUSES = new Set<TraceEvent['status']>(['SUCCESS', 'ERROR', 'TIMEOUT']);
 
-function deriveNodeStatus(activeCount: number, lastStatus?: TraceEvent['status']): ReplayStatus {
+function isTraceEventArray(
+  input: ReplayTimeline | readonly TraceEvent[]
+): input is readonly TraceEvent[] {
+  return Array.isArray(input);
+}
+
+function deriveNodeStatus(
+  activeCount: number,
+  hasActiveRetry: boolean,
+  lastStatus?: TraceEvent['status']
+): ReplayStatus {
   if (activeCount > 0) {
-    return lastStatus === 'RETRY' ? 'retry' : 'active';
+    return hasActiveRetry ? 'retry' : 'active';
   }
 
   switch (lastStatus) {
@@ -33,11 +48,12 @@ export function computeStateAt(
   input: ReplayTimeline | readonly TraceEvent[],
   tNs: bigint
 ): ReplayFrame {
-  const timeline: ReplayTimeline = 'events' in input ? input : normalizeEvents(input);
+  const timeline: ReplayTimeline = isTraceEventArray(input) ? normalizeEvents(input) : input;
 
   const nodes = new Map<string, NodeVisualState>();
   const edges = new Map<string, EdgeVisualState>();
-  const activeSpans = new Set<string>();
+  const spanOrigins = new Map<string, SpanOrigin>();
+  const activeRetriesByNode = new Map<string, Set<string>>();
   let lastEvent: TraceEvent | undefined;
 
   const ensureNode = (id: string, kind?: TraceEvent['kind']): NodeVisualState => {
@@ -61,10 +77,23 @@ export function computeStateAt(
     const id = `${source}->${target}`;
     let edge = edges.get(id);
     if (!edge) {
-      edge = { id, source, target, inFlight: false, inFlightCount: 0 };
+      edge = {
+        id,
+        source,
+        target,
+        inFlight: false,
+        inFlightCount: 0,
+      };
       edges.set(id, edge);
     }
     return edge;
+  };
+
+  const refreshNodeStatus = (nodeId: string): void => {
+    const node = nodes.get(nodeId);
+    if (!node) return;
+    const hasRetry = (activeRetriesByNode.get(nodeId)?.size ?? 0) > 0;
+    node.status = deriveNodeStatus(node.activeCount, hasRetry, node.lastStatus);
   };
 
   for (const item of timeline.events) {
@@ -79,32 +108,57 @@ export function computeStateAt(
     sourceNode.totalEvents++;
     sourceNode.lastStatus = event.status;
 
-    const edge = event.target ? ensureEdge(event.source, event.target) : undefined;
-    if (edge) {
+    if (event.target !== undefined) {
+      const edge = ensureEdge(event.source, event.target);
       edge.lastStatus = event.status;
-      ensureNode(event.target!);
+      ensureNode(event.target);
     }
 
     if (event.status === 'START') {
-      if (!activeSpans.has(event.spanId)) {
-        activeSpans.add(event.spanId);
-        sourceNode.activeCount++;
-        if (edge) {
-          edge.inFlightCount++;
-        }
-      }
-    } else if (TERMINAL_STATUSES.has(event.status)) {
-      if (activeSpans.delete(event.spanId)) {
-        sourceNode.activeCount = Math.max(0, sourceNode.activeCount - 1);
-        if (edge) {
-          edge.inFlightCount = Math.max(0, edge.inFlightCount - 1);
-        }
-      }
-    }
+      if (!spanOrigins.has(event.spanId)) {
+        spanOrigins.set(event.spanId, {
+          source: event.source,
+          ...(event.target !== undefined ? { target: event.target } : {}),
+        });
 
-    sourceNode.status = deriveNodeStatus(sourceNode.activeCount, sourceNode.lastStatus);
-    if (edge) {
-      edge.inFlight = edge.inFlightCount > 0;
+        sourceNode.activeCount++;
+
+        if (event.target !== undefined) {
+          const edge = ensureEdge(event.source, event.target);
+          edge.inFlightCount++;
+          edge.inFlight = edge.inFlightCount > 0;
+        }
+      }
+      refreshNodeStatus(event.source);
+    } else if (event.status === 'RETRY') {
+      let retries = activeRetriesByNode.get(event.source);
+      if (!retries) {
+        retries = new Set<string>();
+        activeRetriesByNode.set(event.source, retries);
+      }
+      retries.add(event.spanId);
+      refreshNodeStatus(event.source);
+    } else if (TERMINAL_STATUSES.has(event.status)) {
+      const origin = spanOrigins.get(event.spanId);
+      if (origin) {
+        spanOrigins.delete(event.spanId);
+
+        const originNode = ensureNode(origin.source);
+        originNode.activeCount = Math.max(0, originNode.activeCount - 1);
+        activeRetriesByNode.get(origin.source)?.delete(event.spanId);
+        refreshNodeStatus(origin.source);
+
+        if (origin.target !== undefined) {
+          const originEdge = ensureEdge(origin.source, origin.target);
+          originEdge.inFlightCount = Math.max(0, originEdge.inFlightCount - 1);
+          originEdge.inFlight = originEdge.inFlightCount > 0;
+        }
+      }
+
+      activeRetriesByNode.get(event.source)?.delete(event.spanId);
+      refreshNodeStatus(event.source);
+    } else {
+      refreshNodeStatus(event.source);
     }
   }
 
@@ -112,7 +166,7 @@ export function computeStateAt(
     atNs: tNs,
     nodes,
     edges,
-    activeSpans,
+    activeSpans: new Set(spanOrigins.keys()),
     ...(lastEvent !== undefined ? { lastEvent } : {}),
   };
 }
