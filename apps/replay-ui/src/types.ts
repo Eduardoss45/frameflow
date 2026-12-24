@@ -1,5 +1,6 @@
 import type { NodeKind, TraceEvent } from '@eduardoss45/frameflow-agent';
 import type { NodeVisualState } from '@eduardoss45/frameflow-replay-engine';
+import type { ParseErrorDescriptor } from './lib/i18n.js';
 
 export interface TopologyNode {
   id: string;
@@ -26,13 +27,14 @@ export interface PositionedNode {
 
 export interface ParsedJsonlResult {
   events: TraceEvent[];
-  errors: string[];
+  errors: ParseErrorDescriptor[];
+  fatalError: ParseErrorDescriptor | null;
   lineCount: number;
 }
 
 export interface ParsedTopologyResult {
   topology: TopologyConfig | null;
-  error: string | null;
+  error: ParseErrorDescriptor | null;
 }
 
 export type Selection =

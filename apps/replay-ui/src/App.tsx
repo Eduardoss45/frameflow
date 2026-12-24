@@ -3,6 +3,7 @@ import {
   computeStateAt,
   getTimelineBounds,
   normalizeEvents,
+  type NodeVisualState,
   type ReplayFrame,
   type ReplayTimeline,
 } from '@eduardoss45/frameflow-replay-engine';
@@ -11,21 +12,35 @@ import { InspectorPanel } from './components/InspectorPanel.js';
 import { TimelineScrubber } from './components/TimelineScrubber.js';
 import { Toolbar } from './components/Toolbar.js';
 import { TopologyGraph } from './components/TopologyGraph.js';
+import {
+  getMessages,
+  loadStoredLocale,
+  loadStoredTheme,
+  saveStoredLocale,
+  saveStoredTheme,
+  type Locale,
+  type ParseErrorDescriptor,
+  type ThemeId,
+} from './lib/i18n.js';
 import { computeGraphLayout } from './lib/layout.js';
 import { parseJsonlEvents, parseTopologyJson } from './lib/parsers.js';
 import { advanceNsByDeltaMs, clampNs } from './lib/time.js';
 import type { Selection, TopologyConfig } from './types.js';
 
-const EMPTY_NODES_MAP = new Map();
+const EMPTY_NODES_MAP: ReadonlyMap<string, NodeVisualState> = new Map();
 
 export function App() {
+  const [locale, setLocale] = useState<Locale>(() => loadStoredLocale());
+  const [theme, setTheme] = useState<ThemeId>(() => loadStoredTheme());
+
   const [timeline, setTimeline] = useState<ReplayTimeline | null>(null);
   const [traceFileName, setTraceFileName] = useState<string | null>(null);
-  const [parseErrors, setParseErrors] = useState<string[]>([]);
+  const [traceFatalError, setTraceFatalError] = useState<ParseErrorDescriptor | null>(null);
+  const [parseErrors, setParseErrors] = useState<ParseErrorDescriptor[]>([]);
 
   const [topology, setTopology] = useState<TopologyConfig | null>(null);
   const [topologyFileName, setTopologyFileName] = useState<string | null>(null);
-  const [topologyError, setTopologyError] = useState<string | null>(null);
+  const [topologyError, setTopologyError] = useState<ParseErrorDescriptor | null>(null);
 
   const [currentNs, setCurrentNs] = useState<bigint>(0n);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -34,6 +49,20 @@ export function App() {
   const [isDragging, setIsDragging] = useState(false);
 
   const lastRafTsRef = useRef<number | null>(null);
+
+  const messages = useMemo(() => getMessages(locale), [locale]);
+
+  // Persist & apply theme attribute on <html>
+  useEffect(() => {
+    document.documentElement.dataset['theme'] = theme;
+    saveStoredTheme(theme);
+  }, [theme]);
+
+  // Persist locale and update <html lang>
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    saveStoredLocale(locale);
+  }, [locale]);
 
   const bounds = useMemo(
     () =>
@@ -77,6 +106,13 @@ export function App() {
 
   const loadTraceText = useCallback((text: string, name: string) => {
     const parsed = parseJsonlEvents(text);
+    if (parsed.fatalError) {
+      setTraceFatalError(parsed.fatalError);
+      setParseErrors([]);
+      return;
+    }
+
+    setTraceFatalError(null);
     setParseErrors(parsed.errors);
     setTraceFileName(name);
     setIsPlaying(false);
@@ -172,7 +208,6 @@ export function App() {
     setCurrentNs(bounds.maxNs);
   }, [timeline, currentNs, bounds.maxNs]);
 
-  // Playback RAF loop with strict BigInt progression
   useEffect(() => {
     if (!isPlaying || !timeline || bounds.durationNs <= 0n) {
       lastRafTsRef.current = null;
@@ -207,7 +242,6 @@ export function App() {
     };
   }, [isPlaying, timeline, speed, bounds.minNs, bounds.maxNs, bounds.durationNs]);
 
-  // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target;
@@ -261,21 +295,30 @@ export function App() {
     }
   };
 
+  const hasTimeline = timeline !== null && timeline.events.length > 0;
+
   return (
     <div
       className={`app-shell${isDragging ? ' is-dragging' : ''}`}
+      data-drop-label={messages.graph.dragOverlay}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
       <Toolbar
+        messages={messages}
+        locale={locale}
+        theme={theme}
         traceFileName={traceFileName}
         eventCount={timeline?.events.length ?? 0}
         topology={topology}
         topologyFileName={topologyFileName}
         ghostCount={layout.ghostCount}
+        traceFatalError={traceFatalError}
         parseErrors={parseErrors}
         topologyError={topologyError}
+        onSetLocale={setLocale}
+        onSetTheme={setTheme}
         onLoadTraceFile={handleLoadTraceFile}
         onLoadTopologyFile={handleLoadTopologyFile}
         onLoadExampleTopology={handleLoadExampleTopology}
@@ -284,13 +327,18 @@ export function App() {
 
       <main className="workspace">
         <TopologyGraph
+          messages={messages}
           layout={layout}
           frame={frame}
-          hasTimeline={timeline !== null && timeline.events.length > 0}
+          hasTimeline={hasTimeline}
+          hasTopology={topology !== null}
           selection={selection}
           onSelect={setSelection}
+          onLoadTopologyFile={handleLoadTopologyFile}
+          onLoadExampleTopology={handleLoadExampleTopology}
         />
         <InspectorPanel
+          messages={messages}
           frame={frame}
           selection={selection}
           ghostNodeIds={ghostNodeIds}
@@ -298,6 +346,7 @@ export function App() {
       </main>
 
       <TimelineScrubber
+        messages={messages}
         timeline={timeline}
         bounds={bounds}
         currentNs={currentNs}

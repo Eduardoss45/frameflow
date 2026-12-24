@@ -1,4 +1,6 @@
+import { useRef, type ChangeEvent } from 'react';
 import type { EdgeVisualState, ReplayFrame, ReplayStatus } from '@eduardoss45/frameflow-replay-engine';
+import type { Messages } from '../lib/i18n.js';
 import {
   NODE_HEIGHT,
   NODE_WIDTH,
@@ -8,21 +10,16 @@ import {
 import type { Selection } from '../types.js';
 
 interface TopologyGraphProps {
+  messages: Messages;
   layout: GraphLayout;
   frame: ReplayFrame | null;
   hasTimeline: boolean;
+  hasTopology: boolean;
   selection: Selection;
   onSelect: (selection: Selection) => void;
+  onLoadTopologyFile: (file: File) => void;
+  onLoadExampleTopology: () => void;
 }
-
-const STATUS_LABELS: Record<ReplayStatus, string> = {
-  idle: 'idle',
-  active: 'active',
-  retry: 'retry',
-  error: 'error',
-  timeout: 'timeout',
-  done: 'done',
-};
 
 function getEdgeStyleKey(edge: EdgeVisualState): string {
   if (edge.inFlight) return 'inflight';
@@ -41,33 +38,86 @@ function getEdgeStyleKey(edge: EdgeVisualState): string {
 }
 
 export function TopologyGraph({
+  messages,
   layout,
   frame,
   hasTimeline,
+  hasTopology,
   selection,
   onSelect,
+  onLoadTopologyFile,
+  onLoadExampleTopology,
 }: TopologyGraphProps) {
+  const bannerTopologyInputRef = useRef<HTMLInputElement>(null);
   const edges = frame ? Array.from(frame.edges.values()) : [];
   const edgeIdSet = new Set(edges.map((edge) => edge.id));
-
   const { viewBox } = layout;
+  const t = messages.graph;
+
+  const handleBannerTopologyChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      onLoadTopologyFile(file);
+    }
+    event.target.value = '';
+  };
+
+  const ghostBadgeWidth = t.ghostBadge.length > 5 ? 68 : 48;
 
   return (
-    <section className="graph-panel" aria-label="Grafo de execução">
+    <section className="graph-panel" aria-label={t.regionLabel}>
+      {hasTimeline && !hasTopology && (
+        <div className="graph-warning-banner" role="status">
+          <div className="graph-warning-copy">
+            <strong>{t.noTopologyBannerTitle}</strong>
+            <span>{t.noTopologyBannerBody}</span>
+          </div>
+          <div className="graph-warning-actions">
+            <input
+              ref={bannerTopologyInputRef}
+              type="file"
+              accept=".json,.jsonl,.ndjson,application/json,text/plain"
+              className="sr-only"
+              onChange={handleBannerTopologyChange}
+            />
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => bannerTopologyInputRef.current?.click()}
+            >
+              {t.noTopologyBannerLoad}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={onLoadExampleTopology}
+            >
+              {t.noTopologyBannerExample}
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="graph-canvas" onClick={() => onSelect(null)}>
         {layout.nodes.length === 0 ? (
           <div className="empty-state">
             <div className="empty-icon" aria-hidden="true">
               ◇
             </div>
-            <h2>Carregue um arquivo .jsonl</h2>
+            <h2>{t.emptyTitle}</h2>
             <p>
-              Arraste um arquivo NDJSON gerado pelo <code>@eduardoss45/frameflow-agent</code> ou
-              use o botão <strong>Carregar .jsonl</strong> acima.
+              {t.emptyBodyPrefix}
+              <code>@eduardoss45/frameflow-agent</code>
+              {t.emptyBodyMiddle}
+              <strong>{messages.toolbar.loadTrace}</strong>
+              {t.emptyBodySuffix}
             </p>
             <p className="empty-hint">
-              Opcional: carregue <code>examples/frameflow.topology.json</code> pelo botão{' '}
-              <strong>Exemplo</strong>. Nós ausentes na topologia aparecem como nós fantasmas.
+              {t.emptyHintPrefix}
+              <code>examples/frameflow.topology.json</code>
+              {t.emptyHintMiddle}
+              <strong>{messages.toolbar.loadExample}</strong>
+              {t.emptyHintSuffix}
             </p>
           </div>
         ) : (
@@ -76,7 +126,7 @@ export function TopologyGraph({
             viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`}
             preserveAspectRatio="xMidYMid meet"
             role="img"
-            aria-label="Topologia e estado dos nós no instante atual"
+            aria-label={t.svgLabel}
           >
             <defs>
               <pattern
@@ -88,7 +138,7 @@ export function TopologyGraph({
                 <path
                   d="M 32 0 L 0 0 0 32"
                   fill="none"
-                  stroke="rgba(148, 163, 184, 0.08)"
+                  stroke="var(--grid-line)"
                   strokeWidth="1"
                 />
               </pattern>
@@ -102,7 +152,7 @@ export function TopologyGraph({
                 markerHeight="6"
                 orient="auto-start-reverse"
               >
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--edge-idle)" />
               </marker>
               <marker
                 id="arrow-inflight"
@@ -113,7 +163,7 @@ export function TopologyGraph({
                 markerHeight="7"
                 orient="auto-start-reverse"
               >
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--status-active)" />
               </marker>
               <marker
                 id="arrow-retry"
@@ -124,7 +174,7 @@ export function TopologyGraph({
                 markerHeight="7"
                 orient="auto-start-reverse"
               >
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b" />
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--status-retry)" />
               </marker>
               <marker
                 id="arrow-error"
@@ -135,7 +185,7 @@ export function TopologyGraph({
                 markerHeight="7"
                 orient="auto-start-reverse"
               >
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444" />
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--status-error)" />
               </marker>
               <marker
                 id="arrow-timeout"
@@ -146,7 +196,7 @@ export function TopologyGraph({
                 markerHeight="7"
                 orient="auto-start-reverse"
               >
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#f97316" />
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--status-timeout)" />
               </marker>
               <marker
                 id="arrow-done"
@@ -157,7 +207,7 @@ export function TopologyGraph({
                 markerHeight="6"
                 orient="auto-start-reverse"
               >
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e" />
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--status-done)" />
               </marker>
             </defs>
 
@@ -191,7 +241,6 @@ export function TopologyGraph({
                       onSelect({ type: 'edge', id: edge.id });
                     }}
                   >
-                    {/* Wider invisible hit target */}
                     <path d={geometry.d} className="edge-hit" />
                     <path
                       d={geometry.d}
@@ -200,7 +249,14 @@ export function TopologyGraph({
                     />
                     {edge.inFlightCount > 0 && (
                       <g transform={`translate(${geometry.labelX}, ${geometry.labelY})`}>
-                        <rect x="-15" y="-10" width="30" height="20" rx="10" className="edge-badge-bg" />
+                        <rect
+                          x="-15"
+                          y="-10"
+                          width="30"
+                          height="20"
+                          rx="10"
+                          className="edge-badge-bg"
+                        />
                         <text textAnchor="middle" dominantBaseline="central" className="edge-badge-text">
                           {edge.inFlightCount}
                         </text>
@@ -246,7 +302,6 @@ export function TopologyGraph({
                       className="node-card"
                     />
 
-                    {/* Top status indicator bar */}
                     <rect
                       x="0"
                       y="0"
@@ -256,43 +311,45 @@ export function TopologyGraph({
                       className="node-accent"
                     />
 
-                    {/* Ghost badge */}
                     {node.isGhost && (
-                      <g transform={`translate(${NODE_WIDTH - 52}, -10)`}>
-                        <rect width="48" height="17" rx="8.5" className="ghost-badge-bg" />
+                      <g transform={`translate(${NODE_WIDTH - ghostBadgeWidth - 4}, -10)`}>
+                        <rect
+                          width={ghostBadgeWidth}
+                          height="17"
+                          rx="8.5"
+                          className="ghost-badge-bg"
+                        />
                         <text
-                          x="24"
+                          x={ghostBadgeWidth / 2}
                           y="9"
                           textAnchor="middle"
                           dominantBaseline="central"
                           className="ghost-badge-text"
                         >
-                          GHOST
+                          {t.ghostBadge}
                         </text>
                       </g>
                     )}
 
-                    {/* Node title */}
                     <text x="12" y="26" className="node-label">
                       {truncateLabel(node.label, 21)}
                     </text>
 
-                    {/* Kind + status row */}
                     <text x="12" y="46" className="node-meta">
-                      {node.kind ?? 'unknown'}
+                      {node.kind ?? t.unknownKind}
                       {node.label !== node.id ? ` · ${truncateLabel(node.id, 14)}` : ''}
                     </text>
 
-                    {/* Bottom counters */}
                     <g transform="translate(12, 56)">
                       <circle cx="4" cy="5" r="3.5" className="node-status-dot" />
                       <text x="12" y="8.5" className="node-status-text">
-                        {STATUS_LABELS[status]}
+                        {t.status[status]}
                       </text>
                     </g>
 
                     <text x={NODE_WIDTH - 12} y="64.5" textAnchor="end" className="node-counts">
-                      {activeCount > 0 ? `act:${activeCount} ` : ''}ev:{totalEvents}
+                      {activeCount > 0 ? `${t.activeShort}:${activeCount} ` : ''}
+                      {t.eventsShort}:{totalEvents}
                     </text>
                   </g>
                 );
@@ -303,25 +360,27 @@ export function TopologyGraph({
 
         {!hasTimeline && layout.nodes.length > 0 && (
           <div className="canvas-overlay-hint">
-            Topologia carregada. Carregue um arquivo <strong>.jsonl</strong> para iniciar o replay.
+            {t.topologyLoadedHintPrefix}
+            <strong>.jsonl</strong>
+            {t.topologyLoadedHintSuffix}
           </div>
         )}
       </div>
 
-      <div className="graph-legend" aria-label="Legenda de estados">
+      <div className="graph-legend" aria-label={t.legendLabel}>
         {(['idle', 'active', 'retry', 'error', 'timeout', 'done'] as const).map((status) => (
           <span key={status} className="legend-item">
             <span className={`legend-dot status-${status}`} />
-            {status}
+            {t.status[status]}
           </span>
         ))}
         <span className="legend-item">
           <span className="legend-swatch-ghost" />
-          ghost
+          {t.ghostLegend}
         </span>
         <span className="legend-item">
           <span className="legend-swatch-inflight" />
-          inFlight
+          {t.inFlightLegend}
         </span>
       </div>
     </section>

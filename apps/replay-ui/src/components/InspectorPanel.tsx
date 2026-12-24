@@ -1,7 +1,9 @@
 import type { ReplayFrame } from '@eduardoss45/frameflow-replay-engine';
+import type { Messages } from '../lib/i18n.js';
 import type { Selection } from '../types.js';
 
 interface InspectorPanelProps {
+  messages: Messages;
   frame: ReplayFrame | null;
   selection: Selection;
   ghostNodeIds: ReadonlySet<string>;
@@ -21,7 +23,16 @@ function formatMetaValue(value: unknown): string {
   }
 }
 
-export function InspectorPanel({ frame, selection, ghostNodeIds }: InspectorPanelProps) {
+export function InspectorPanel({
+  messages,
+  frame,
+  selection,
+  ghostNodeIds,
+}: InspectorPanelProps) {
+  const t = messages.inspector;
+  const f = t.fields;
+  const statusLabels = messages.graph.status;
+
   const lastEvent = frame?.lastEvent;
   const activeSpans = frame ? Array.from(frame.activeSpans) : [];
 
@@ -38,50 +49,49 @@ export function InspectorPanel({ frame, selection, ghostNodeIds }: InspectorPane
   const retryJitterMs = meta?.['jitterMs'];
 
   return (
-    <aside className="inspector" aria-label="Inspetor lateral">
+    <aside className="inspector" aria-label={t.regionLabel}>
       <div className="inspector-header">
-        <h2>Inspetor</h2>
+        <h2>{t.title}</h2>
         {frame && (
           <span className="mono muted small">
-            {frame.nodes.size} nós · {frame.edges.size} arestas
+            {t.summary(frame.nodes.size, frame.edges.size)}
           </span>
         )}
       </div>
 
-      {/* Selected node or edge detail */}
       {selection?.type === 'node' && (
         <section className="inspector-card">
           <div className="card-title-row">
-            <h3>Nó selecionado</h3>
+            <h3>{t.selectedNodeTitle}</h3>
             <div className="badge-row">
               {ghostNodeIds.has(selection.id) && (
-                <span className="badge badge-ghost">GHOST</span>
+                <span className="badge badge-ghost">{messages.graph.ghostBadge}</span>
               )}
               {selectedNode && (
                 <span className={`badge badge-status-${selectedNode.status}`}>
-                  {selectedNode.status}
+                  {statusLabels[selectedNode.status]}
                 </span>
               )}
             </div>
           </div>
           <dl className="kv-list">
-            <dt>id</dt>
+            <dt>{f.id}</dt>
             <dd className="mono">{selection.id}</dd>
             {selectedNode ? (
               <>
-                <dt>kind</dt>
+                <dt>{f.kind}</dt>
                 <dd className="mono">{selectedNode.kind ?? '—'}</dd>
-                <dt>activeCount</dt>
+                <dt>{f.activeCount}</dt>
                 <dd className="mono">{selectedNode.activeCount}</dd>
-                <dt>totalEvents</dt>
+                <dt>{f.totalEvents}</dt>
                 <dd className="mono">{selectedNode.totalEvents}</dd>
-                <dt>lastStatus</dt>
+                <dt>{f.lastStatus}</dt>
                 <dd className="mono">{selectedNode.lastStatus ?? '—'}</dd>
               </>
             ) : (
               <>
-                <dt>estado</dt>
-                <dd className="muted">Sem eventos até este instante (idle).</dd>
+                <dt>{f.state}</dt>
+                <dd className="muted">{t.noEventsForNode}</dd>
               </>
             )}
           </dl>
@@ -91,30 +101,29 @@ export function InspectorPanel({ frame, selection, ghostNodeIds }: InspectorPane
       {selection?.type === 'edge' && selectedEdge && (
         <section className="inspector-card">
           <div className="card-title-row">
-            <h3>Aresta selecionada</h3>
+            <h3>{t.selectedEdgeTitle}</h3>
             <span className={`badge ${selectedEdge.inFlight ? 'badge-inflight' : 'badge-neutral'}`}>
-              {selectedEdge.inFlight ? 'inFlight' : 'idle'}
+              {selectedEdge.inFlight ? t.inFlightLabel : t.idleEdgeLabel}
             </span>
           </div>
           <dl className="kv-list">
-            <dt>id</dt>
+            <dt>{f.id}</dt>
             <dd className="mono">{selectedEdge.id}</dd>
-            <dt>source</dt>
+            <dt>{f.source}</dt>
             <dd className="mono">{selectedEdge.source}</dd>
-            <dt>target</dt>
+            <dt>{f.target}</dt>
             <dd className="mono">{selectedEdge.target}</dd>
-            <dt>inFlightCount</dt>
+            <dt>{f.inFlightCount}</dt>
             <dd className="mono">{selectedEdge.inFlightCount}</dd>
-            <dt>lastStatus</dt>
+            <dt>{f.lastStatus}</dt>
             <dd className="mono">{selectedEdge.lastStatus ?? '—'}</dd>
           </dl>
         </section>
       )}
 
-      {/* lastEvent */}
       <section className="inspector-card">
         <div className="card-title-row">
-          <h3>lastEvent</h3>
+          <h3>{t.lastEventTitle}</h3>
           {lastEvent && (
             <span className={`badge badge-status-${lastEvent.status.toLowerCase()}`}>
               {lastEvent.status}
@@ -123,56 +132,56 @@ export function InspectorPanel({ frame, selection, ghostNodeIds }: InspectorPane
         </div>
 
         {!lastEvent ? (
-          <p className="muted small">Nenhum evento até o instante atual.</p>
+          <p className="muted small">{t.noEventAtInstant}</p>
         ) : (
           <dl className="kv-list">
-            <dt>source</dt>
+            <dt>{f.source}</dt>
             <dd className="mono">{lastEvent.source}</dd>
             {lastEvent.target !== undefined && (
               <>
-                <dt>target</dt>
+                <dt>{f.target}</dt>
                 <dd className="mono">{lastEvent.target}</dd>
               </>
             )}
             {lastEvent.kind !== undefined && (
               <>
-                <dt>kind</dt>
+                <dt>{f.kind}</dt>
                 <dd className="mono">{lastEvent.kind}</dd>
               </>
             )}
-            <dt>spanId</dt>
+            <dt>{f.spanId}</dt>
             <dd className="mono break">{lastEvent.spanId}</dd>
             {lastEvent.parentSpanId !== undefined && (
               <>
-                <dt>parentSpanId</dt>
+                <dt>{f.parentSpanId}</dt>
                 <dd className="mono break">{lastEvent.parentSpanId}</dd>
               </>
             )}
-            <dt>traceId</dt>
+            <dt>{f.traceId}</dt>
             <dd className="mono break">{lastEvent.traceId}</dd>
             {lastEvent.causationId !== undefined && (
               <>
-                <dt>causationId</dt>
+                <dt>{f.causationId}</dt>
                 <dd className="mono break">{lastEvent.causationId}</dd>
               </>
             )}
             {lastEvent.correlationId !== undefined && (
               <>
-                <dt>correlationId</dt>
+                <dt>{f.correlationId}</dt>
                 <dd className="mono break">{lastEvent.correlationId}</dd>
               </>
             )}
-            <dt>producerId</dt>
+            <dt>{f.producerId}</dt>
             <dd className="mono break">{lastEvent.producerId}</dd>
-            <dt>seq</dt>
+            <dt>{f.seq}</dt>
             <dd className="mono">{lastEvent.seq}</dd>
-            <dt>timestampNs</dt>
+            <dt>{f.timestampNs}</dt>
             <dd className="mono break">{lastEvent.timestampNs}</dd>
-            <dt>wallTimeMs</dt>
+            <dt>{f.wallTimeMs}</dt>
             <dd className="mono">{lastEvent.wallTimeMs}</dd>
             {lastEvent.durationMs !== undefined && (
               <>
-                <dt>durationMs</dt>
+                <dt>{f.durationMs}</dt>
                 <dd className="mono">{lastEvent.durationMs} ms</dd>
               </>
             )}
@@ -180,32 +189,31 @@ export function InspectorPanel({ frame, selection, ghostNodeIds }: InspectorPane
         )}
       </section>
 
-      {/* meta (with highlighted retry fields) */}
       <section className="inspector-card">
         <div className="card-title-row">
-          <h3>meta</h3>
+          <h3>{t.metaTitle}</h3>
           {isRetry && <span className="badge badge-status-retry">RETRY</span>}
         </div>
 
         {isRetry && (retryAttempt !== undefined || retryBackoffMs !== undefined) && (
           <div className="retry-highlight">
-            <div className="retry-highlight-title">Detalhes de Retry</div>
+            <div className="retry-highlight-title">{t.retryDetailsTitle}</div>
             <div className="retry-metrics">
               <div className="retry-metric">
-                <span className="retry-metric-label">attempt</span>
+                <span className="retry-metric-label">{f.attempt}</span>
                 <span className="retry-metric-value mono">
                   {retryAttempt !== undefined ? formatMetaValue(retryAttempt) : '—'}
                 </span>
               </div>
               <div className="retry-metric">
-                <span className="retry-metric-label">backoffMs</span>
+                <span className="retry-metric-label">{f.backoffMs}</span>
                 <span className="retry-metric-value mono">
                   {retryBackoffMs !== undefined ? `${formatMetaValue(retryBackoffMs)} ms` : '—'}
                 </span>
               </div>
               {retryJitterMs !== undefined && (
                 <div className="retry-metric">
-                  <span className="retry-metric-label">jitterMs</span>
+                  <span className="retry-metric-label">{f.jitterMs}</span>
                   <span className="retry-metric-value mono">
                     {`${formatMetaValue(retryJitterMs)} ms`}
                   </span>
@@ -216,7 +224,7 @@ export function InspectorPanel({ frame, selection, ghostNodeIds }: InspectorPane
         )}
 
         {metaEntries.length === 0 ? (
-          <p className="muted small">Sem metadados no evento atual.</p>
+          <p className="muted small">{t.noMeta}</p>
         ) : (
           <dl className="kv-list">
             {metaEntries.map(([key, value]) => {
@@ -233,15 +241,14 @@ export function InspectorPanel({ frame, selection, ghostNodeIds }: InspectorPane
         )}
       </section>
 
-      {/* activeSpans */}
       <section className="inspector-card">
         <div className="card-title-row">
-          <h3>activeSpans</h3>
+          <h3>{t.activeSpansTitle}</h3>
           <span className="badge badge-neutral mono">{activeSpans.length}</span>
         </div>
 
         {activeSpans.length === 0 ? (
-          <p className="muted small">Nenhum span ativo neste instante.</p>
+          <p className="muted small">{t.noActiveSpans}</p>
         ) : (
           <ul className="span-list">
             {activeSpans.map((spanId) => (

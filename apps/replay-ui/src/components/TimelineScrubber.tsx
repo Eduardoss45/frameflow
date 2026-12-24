@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import type { ReplayTimeline, TimelineBounds } from '@eduardoss45/frameflow-replay-engine';
+import type { Messages } from '../lib/i18n.js';
 import {
   PLAYBACK_SPEEDS,
   SLIDER_RESOLUTION,
@@ -12,6 +13,7 @@ import {
 } from '../lib/time.js';
 
 interface TimelineScrubberProps {
+  messages: Messages;
   timeline: ReplayTimeline | null;
   bounds: TimelineBounds;
   currentNs: bigint;
@@ -27,6 +29,7 @@ interface TimelineScrubberProps {
 const MAX_TICK_MARKERS = 160;
 
 export function TimelineScrubber({
+  messages,
   timeline,
   bounds,
   currentNs,
@@ -40,7 +43,8 @@ export function TimelineScrubber({
 }: TimelineScrubberProps) {
   const [jumpValue, setJumpValue] = useState('');
   const [jumpMode, setJumpMode] = useState<'ms' | 'ns'>('ms');
-  const [jumpError, setJumpError] = useState<string | null>(null);
+  const [jumpErrorKey, setJumpErrorKey] = useState<'empty' | 'ns' | 'ms' | null>(null);
+  const t = messages.scrubber;
 
   const disabled = timeline === null || timeline.events.length === 0;
   const sliderValue = useMemo(
@@ -48,7 +52,6 @@ export function TimelineScrubber({
     [currentNs, bounds.minNs, bounds.durationNs]
   );
 
-  // Event tick positions derived strictly through BigInt percentage math
   const tickMarkers = useMemo(() => {
     if (!timeline || timeline.events.length === 0 || bounds.durationNs <= 0n) {
       return [];
@@ -74,18 +77,33 @@ export function TimelineScrubber({
     event.preventDefault();
     if (disabled) return;
 
-    const result = parseJumpTargetNs(jumpValue, jumpMode, bounds.minNs, bounds.maxNs);
-    if (!result.ok) {
-      setJumpError(result.error);
+    const trimmed = jumpValue.trim();
+    if (trimmed.length === 0) {
+      setJumpErrorKey('empty');
       return;
     }
 
-    setJumpError(null);
+    const result = parseJumpTargetNs(jumpValue, jumpMode, bounds.minNs, bounds.maxNs);
+    if (!result.ok) {
+      setJumpErrorKey(jumpMode === 'ns' ? 'ns' : 'ms');
+      return;
+    }
+
+    setJumpErrorKey(null);
     onSeekNs(result.ns);
   };
 
+  const jumpErrorMessage =
+    jumpErrorKey === 'empty'
+      ? t.jumpErrorEmpty
+      : jumpErrorKey === 'ns'
+        ? t.jumpErrorNs
+        : jumpErrorKey === 'ms'
+          ? t.jumpErrorMs
+          : null;
+
   return (
-    <footer className="scrubber" aria-label="Controles de timeline">
+    <footer className="scrubber" aria-label={t.regionLabel}>
       <div className="scrubber-top-row">
         <div className="playback-controls">
           <button
@@ -93,8 +111,8 @@ export function TimelineScrubber({
             className="btn btn-icon"
             disabled={disabled}
             onClick={() => onSeekNs(bounds.minNs)}
-            title="Ir para o início"
-            aria-label="Ir para o início"
+            title={t.jumpStart}
+            aria-label={t.jumpStart}
           >
             |&lt;
           </button>
@@ -103,8 +121,8 @@ export function TimelineScrubber({
             className="btn btn-icon"
             disabled={disabled}
             onClick={onStepPrev}
-            title="Evento anterior (←)"
-            aria-label="Evento anterior"
+            title={t.stepPrev}
+            aria-label={t.stepPrev}
           >
             &lt;
           </button>
@@ -113,17 +131,17 @@ export function TimelineScrubber({
             className={`btn btn-play${isPlaying ? ' is-playing' : ''}`}
             disabled={disabled}
             onClick={onTogglePlay}
-            title="Play/Pause (Espaço)"
+            title={t.playPauseTitle}
           >
-            {isPlaying ? 'Pausar' : 'Reproduzir'}
+            {isPlaying ? t.pause : t.play}
           </button>
           <button
             type="button"
             className="btn btn-icon"
             disabled={disabled}
             onClick={onStepNext}
-            title="Próximo evento (→)"
-            aria-label="Próximo evento"
+            title={t.stepNext}
+            aria-label={t.stepNext}
           >
             &gt;
           </button>
@@ -132,15 +150,15 @@ export function TimelineScrubber({
             className="btn btn-icon"
             disabled={disabled}
             onClick={() => onSeekNs(bounds.maxNs)}
-            title="Ir para o fim"
-            aria-label="Ir para o fim"
+            title={t.jumpEnd}
+            aria-label={t.jumpEnd}
           >
             &gt;|
           </button>
         </div>
 
-        <div className="speed-controls" role="group" aria-label="Velocidade de reprodução">
-          <span className="muted small">Velocidade</span>
+        <div className="speed-controls" role="group" aria-label={t.speedGroupLabel}>
+          <span className="muted small">{t.speedLabel}</span>
           {PLAYBACK_SPEEDS.map((option) => (
             <button
               key={option}
@@ -157,32 +175,32 @@ export function TimelineScrubber({
           <select
             className="jump-select"
             value={jumpMode}
-            aria-label="Unidade de salto"
+            aria-label={t.jumpUnitLabel}
             onChange={(event) => {
               setJumpMode(event.target.value === 'ns' ? 'ns' : 'ms');
-              setJumpError(null);
+              setJumpErrorKey(null);
             }}
             disabled={disabled}
           >
-            <option value="ms">+ms</option>
-            <option value="ns">ns (exato)</option>
+            <option value="ms">{t.msUnit}</option>
+            <option value="ns">{t.nsExactOption}</option>
           </select>
           <input
             type="text"
             className="jump-input"
-            placeholder={jumpMode === 'ms' ? 'ex.: 12.5' : 'timestampNs'}
+            placeholder={jumpMode === 'ms' ? t.jumpPlaceholderMs : t.jumpPlaceholderNs}
             value={jumpValue}
             onChange={(event) => {
               setJumpValue(event.target.value);
-              if (jumpError) setJumpError(null);
+              if (jumpErrorKey) setJumpErrorKey(null);
             }}
             disabled={disabled}
-            aria-label="Saltar para instante"
+            aria-label={t.jumpInputLabel}
           />
           <button type="submit" className="btn btn-chip" disabled={disabled}>
-            Ir
+            {t.jumpSubmit}
           </button>
-          {jumpError && <span className="jump-error">{jumpError}</span>}
+          {jumpErrorMessage && <span className="jump-error">{jumpErrorMessage}</span>}
         </form>
       </div>
 
@@ -204,7 +222,7 @@ export function TimelineScrubber({
           step={1}
           value={sliderValue}
           disabled={disabled || bounds.durationNs <= 0n}
-          aria-label="Posição na timeline"
+          aria-label={t.sliderLabel}
           onChange={(event) => {
             const nextVal = Number(event.target.value);
             onSeekNs(sliderValueToNs(nextVal, bounds.minNs, bounds.durationNs, SLIDER_RESOLUTION));
@@ -216,9 +234,12 @@ export function TimelineScrubber({
         <span>
           <span className="muted">t = </span>
           <strong>{disabled ? '0.000 ms' : formatRelativeNs(currentNs, bounds.minNs)}</strong>
-          <span className="muted"> / {disabled ? '0.000 ms' : formatNanosecondsDelta(bounds.durationNs)}</span>
+          <span className="muted">
+            {' '}
+            / {disabled ? '0.000 ms' : formatNanosecondsDelta(bounds.durationNs)}
+          </span>
         </span>
-        <span className="raw-ns muted" title="Valores exatos em BigInt (nanossegundos)">
+        <span className="raw-ns muted" title={t.rawNsTitle}>
           currentNs: {currentNs.toString()}n · minNs: {bounds.minNs.toString()}n · maxNs:{' '}
           {bounds.maxNs.toString()}n · durationNs: {bounds.durationNs.toString()}n
         </span>
