@@ -1,0 +1,40 @@
+{
+    "version": 1,
+    "nodes": [
+        {
+            "id": "api-gateway",
+            "label": "API Gateway",
+            "kind": "gateway",
+            "x": 80,
+            "y": 200
+        },
+        {
+            "id": "order-service",
+            "label": "Order Service",
+            "kind": "service",
+            "x": 320,
+            "y": 200
+        },
+        {
+            "id": "redis-cache",
+            "label": "Redis Cache",
+            "kind": "cache",
+            "x": 320,
+            "y": 60
+        },
+        {
+            "id": "payment-queue",
+            "label": "Payment Queue",
+            "kind": "queue",
+            "x": 580,
+            "y": 200
+        },
+        {
+            "id": "postgres-db",
+            "label": "PostgreSQL DB",
+            "kind": "db",
+            "x": 580,
+            "y": 340
+        }
+    ]
+}
