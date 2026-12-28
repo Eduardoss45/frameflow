@@ -20,7 +20,8 @@ export { NoopFrameflowClient } from './client/noop-client.js';
 export type { FrameflowClient, TraceEventInput } from './client/noop-client.js';
 export {
   ActiveFrameflowClient,
+  DEFAULT_MAX_ERROR_MESSAGE_LENGTH,
   createFrameflowClient,
   resolveConfigFromEnv,
 } from './client/frameflow-client.js';
-export type { FrameflowConfig } from './client/frameflow-client.js';
+export type { ErrorSanitizer, FrameflowConfig } from './client/frameflow-client.js';

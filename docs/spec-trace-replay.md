@@ -12,12 +12,13 @@ Em sistemas backend e distribuídos, execuções críticas (como falhas em casca
 
 ## 2. Variáveis de Ambiente Padrão
 
-- `FRAMEFLOW_ENABLED`: ativa ou desativa a captura (`1`/`true` para gravar; quando desativado, opera em modo `no-op`).
-- `FRAMEFLOW_OUT`: caminho do arquivo de saída `.jsonl` (NDJSON) ou endpoint do coletor local.
-- `FRAMEFLOW_PRODUCER_ID`: identificador da instância/processo emissor (fallback automático para hostname/PID).
-- `FRAMEFLOW_BUFFER_SIZE`: capacidade máxima do _ring buffer_ em memória.
-- `FRAMEFLOW_DROP_POLICY`: política de descarte sob pressão (`drop-oldest` ou `drop-newest`).
-- `FRAMEFLOW_FLUSH_MS`: intervalo de _flush_ em lote (timer com `unref()`).
+- `FRAMEFLOW_ENABLED`: ativa ou desativa a captura (`1`/`true` para gravar; quando ausente ou com outro valor, opera em modo `no-op`).
+- `FRAMEFLOW_OUT`: caminho do arquivo de saída `.jsonl` (NDJSON) gravado em disco pelo `NdjsonTransport` (padrão: `./frameflow-traces.jsonl`).
+- `FRAMEFLOW_PRODUCER_ID`: identificador da instância/processo emissor (fallback automático para `randomUUID()` via `node:crypto`).
+- `FRAMEFLOW_BUFFER_CAPACITY`: capacidade máxima do _ring buffer_ em memória (inteiro positivo; padrão: `1024`).
+- `FRAMEFLOW_DROP_POLICY`: política de descarte sob pressão (`drop-oldest` ou `drop-newest`; padrão: `drop-oldest`; valores inválidos quando definidos lançam `UnsupportedDropPolicyError`).
+- `FRAMEFLOW_FLUSH_MS`: intervalo de _flush_ em lote em milissegundos (número finito positivo; padrão: `1000`; timer com `unref()`).
+- `FRAMEFLOW_BATCH_SIZE`: tamanho máximo do lote drenado por _flush_ (inteiro positivo; padrão: `100`).
 
 ---
 

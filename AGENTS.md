@@ -22,7 +22,7 @@ Integrar o coletor agnóstico `@eduardoss45/frameflow-agent` (Node.js/TypeScript
 2. **Semântica fixa:** Use apenas os `EventStatus` (`START`, `SUCCESS`, `RETRY`, `ERROR`, `TIMEOUT`) e `NodeKind` do contrato v2.1. Represente padrões via `causationId`, `correlationId` e `meta` (ex.: `cbState`, `backoffMs`, `deduped`, `lockWaitMs`, `cacheHit`).
 3. **Tempo e ordem:** Preserve `timestampNs` (`process.hrtime.bigint()`), `wallTimeMs` e `seq` monotônico por `producerId`.
 4. **Propagação explícita:** Use `AsyncLocalStorage` para chamadas locais e `inject`/`extract` (`traceparent`, `x-trace-id`, `x-span-id`, `x-correlation-id`) em fronteiras HTTP, filas e _workers_.
-5. **Backpressure e _shutdown_:** Respeite `FRAMEFLOW_BUFFER_SIZE`, `FRAMEFLOW_DROP_POLICY` (`drop-oldest` / `drop-newest`), _batching_ e `unref()` em timers (`FRAMEFLOW_FLUSH_MS`) para nunca travar o encerramento do processo.
+5. **Backpressure e _shutdown_:** Respeite `FRAMEFLOW_BUFFER_CAPACITY`, `FRAMEFLOW_DROP_POLICY` (`drop-oldest` / `drop-newest`), `FRAMEFLOW_BATCH_SIZE`, _batching_ e `unref()` em timers (`FRAMEFLOW_FLUSH_MS`) para nunca travar o encerramento do processo.
 6. **Topologia como _override_:** Não falhe se um `source`/`target` não constar em `frameflow.topology.json`; deixe a UI tratar como nó fantasma.
 
 ## Fluxo de Trabalho do Agente
