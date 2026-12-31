@@ -1,17 +1,18 @@
 {
   "name": "@eduardoss45/frameflow-replay-ui",
-  "version": "2.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\""
   },
   "dependencies": {
-    "@eduardoss45/frameflow-agent": "*",
-    "@eduardoss45/frameflow-replay-engine": "*",
+    "@eduardoss45/frameflow-agent": "^2.1.0",
+    "@eduardoss45/frameflow-replay-engine": "^1.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

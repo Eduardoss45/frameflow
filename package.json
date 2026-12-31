@@ -1,15 +1,22 @@
 {
-    "name": "workspace-root",
+    "name": "frameflow-workspace",
     "private": true,
     "workspaces": [
         "packages/*",
         "apps/*"
     ],
     "scripts": {
+        "build": "npm run build -w @eduardoss45/frameflow-agent && npm run build -w @eduardoss45/frameflow-replay-engine && npm run build -w @eduardoss45/frameflow-replay-ui",
         "typecheck": "tsc -b",
+        "test": "npm test --workspaces --if-present",
+        "clean": "npm run clean --workspaces --if-present && tsc -b --clean",
+        "dev:ui": "npm run dev -w @eduardoss45/frameflow-replay-ui",
         "sample:trace": "node scripts/generate-sample-trace.mjs"
     },
     "devDependencies": {
         "@types/node": "^26.6.12"
+    },
+    "allowScripts": {
+        "esbuild@0.25.12": true
     }
 }

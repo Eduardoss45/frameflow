@@ -1,16 +1,20 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "composite": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
     "types": ["vite/client"],
-    "noEmit": true,
-    "paths": {
-      "@eduardoss45/frameflow-replay-engine": ["../../packages/replay-engine/src/index.ts"],
-      "@eduardoss45/frameflow-agent": ["../../packages/agent/src/index.ts"]
-    }
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "outDir": "./dist"
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts"],
+  "exclude": ["dist", "node_modules"],
+  "references": [
+    { "path": "../../packages/agent" },
+    { "path": "../../packages/replay-engine" }
+  ]
 }

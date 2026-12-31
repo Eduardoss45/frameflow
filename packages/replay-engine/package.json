@@ -1,6 +1,6 @@
-﻿{
+{
   "name": "@eduardoss45/frameflow-replay-engine",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -13,9 +13,10 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\""
   },
   "dependencies": {
-    "@eduardoss45/frameflow-agent": "*"
+    "@eduardoss45/frameflow-agent": "^2.1.0"
   }
 }
